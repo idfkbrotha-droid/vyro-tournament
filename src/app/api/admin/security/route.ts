@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { ban, clientIp, isIp, listBans, listIps, unban } from "@/lib/security";
+import { listSubmissions } from "@/lib/store";
 
 export async function GET() {
   const limited = await rateLimit("adminRead");
@@ -9,8 +10,23 @@ export async function GET() {
   if (!(await isAdmin())) {
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   }
+  // Entries sent before names were logged still carry their IP, so fill
+  // those in from the entries themselves.
+  const ips = await listIps();
+  const byIp = new Map(ips.map((record) => [record.ip, record]));
+  for (const entry of await listSubmissions()) {
+    const record = entry.ip ? byIp.get(entry.ip) : undefined;
+    if (!record) continue;
+    const known = record.appliedAs ?? [];
+    if (known.some((a) => a.discord === entry.discord && a.teammate === entry.teammate)) continue;
+    record.appliedAs = [
+      ...known,
+      { discord: entry.discord, teammate: entry.teammate, at: entry.createdAt },
+    ].sort((a, b) => b.at.localeCompare(a.at));
+  }
+
   return NextResponse.json({
-    ips: await listIps(),
+    ips,
     bans: await listBans(),
     you: await clientIp(),
   });

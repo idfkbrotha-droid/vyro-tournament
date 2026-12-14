@@ -107,7 +107,7 @@ export async function POST(request: Request) {
 
   const ip = await clientIp();
   const submission = await createSubmission({ discord, teammate, reason, ip });
-  await track("entry", ip);
+  await track("entry", ip, { discord, teammate });
   store.set(SUBMISSION_COOKIE, submission.id, {
     httpOnly: true,
     sameSite: "lax",

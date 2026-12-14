@@ -23,7 +23,11 @@ export type IpRecord = {
   limited: number;
   failedLogins: number;
   logins: number;
+  /** The duos this address has applied as, newest first (latest 20). */
+  appliedAs?: AppliedAs[];
 };
+
+export type AppliedAs = { discord: string; teammate: string; at: string };
 
 export type Ban = { ip: string; at: string };
 

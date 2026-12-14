@@ -120,7 +120,7 @@ export function SecurityPanel({ onSignedOut }: { onSignedOut: () => void }) {
           </h2>
           <p className="mt-2 max-w-xl text-sm text-muted-foreground">
             Every IP address that has opened the site, sent an entry, hit a limit or tried to sign
-            in. A banned address is refused by every part of the site.
+            in, with the usernames it applied as. A banned address is refused by every part of the site.
           </p>
         </div>
         <form onSubmit={submitManual} className="flex w-full gap-2 sm:w-auto">
@@ -158,6 +158,7 @@ export function SecurityPanel({ onSignedOut }: { onSignedOut: () => void }) {
             <TableHeader>
               <TableRow className="border-sun/10 hover:bg-transparent">
                 <TableHead className="pl-5">IP address</TableHead>
+                <TableHead>Applied as</TableHead>
                 <TableHead>Last seen</TableHead>
                 <TableHead className="text-right">Visits</TableHead>
                 <TableHead className="text-right">Entries</TableHead>
@@ -178,6 +179,23 @@ export function SecurityPanel({ onSignedOut }: { onSignedOut: () => void }) {
                         <Badge variant="outline" className="ml-2 border-sun/30 text-[10px] text-sun">
                           You
                         </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="max-w-64 text-sm">
+                      {row.appliedAs?.length ? (
+                        <ul className="space-y-0.5">
+                          {row.appliedAs.map((entry) => (
+                            <li key={entry.at} className="truncate">
+                              @{entry.discord} <span className="opacity-50">&</span> @
+                              {entry.teammate}
+                              <span className="ml-2 font-mono text-[10px] text-muted-foreground">
+                                {ago(entry.at)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">

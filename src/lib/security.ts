@@ -1,7 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { rowAll, rowGet, rowSet } from "./store";
-import type { Ban, IpEvent, IpRecord } from "./types";
+import type { AppliedAs, Ban, IpEvent, IpRecord } from "./types";
 
 const IPS = "ips";
 const BANS = "bans";
@@ -37,7 +37,11 @@ const THROTTLE_MS: Partial<Record<IpEvent, number>> = { visit: 10 * 60_000, limi
 const lastWrite = new Map<string, number>();
 
 /** Adds an event to an IP's record. Never throws: logging must not break a request. */
-export async function track(event: IpEvent, ip?: string) {
+export async function track(
+  event: IpEvent,
+  ip?: string,
+  applied?: Pick<AppliedAs, "discord" | "teammate">,
+) {
   try {
     const address = ip ?? (await clientIp());
     const throttle = THROTTLE_MS[event];
@@ -62,6 +66,9 @@ export async function track(event: IpEvent, ip?: string) {
     };
     record.lastSeen = now;
     (record[COUNTER[event]] as number) += 1;
+    if (applied) {
+      record.appliedAs = [{ ...applied, at: now }, ...(record.appliedAs ?? [])].slice(0, 20);
+    }
     await rowSet(IPS, address, record);
   } catch {
     /* ignore */
