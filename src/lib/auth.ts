@@ -29,6 +29,13 @@ function safeEqual(a: string, b: string) {
   return timingSafeEqual(left, right);
 }
 
+/** Why the admin password can or can't be used. */
+export function passwordState(): "ok" | "missing" | "short" {
+  const value = process.env.ADMIN_PASSWORD;
+  if (!value) return "missing";
+  return value.length >= 8 ? "ok" : "short";
+}
+
 export function isConfigured() {
   return adminPassword() !== null;
 }

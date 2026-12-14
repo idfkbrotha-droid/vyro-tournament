@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { isAdmin, isConfigured } from "@/lib/auth";
+import { isAdmin, passwordState } from "@/lib/auth";
 import { getSubmission, probeStorage, storageKind } from "@/lib/store";
 import { SUBMISSION_COOKIE } from "@/lib/types";
 
@@ -15,14 +15,20 @@ export async function GET() {
   const checks: Check[] = [];
   const kind = storageKind();
   const onVercel = !!process.env.VERCEL;
+  const password = passwordState();
 
   checks.push({
     id: "password",
     label: "Admin password",
-    state: isConfigured() ? "ok" : "fail",
-    detail: isConfigured()
-      ? "ADMIN_PASSWORD is set. The review panel can be signed in to."
-      : "ADMIN_PASSWORD is missing or shorter than 8 characters. Nobody can sign in to /admin.",
+    state: password === "ok" ? "ok" : "fail",
+    detail:
+      password === "ok"
+        ? "ADMIN_PASSWORD is set. The review panel can be signed in to."
+        : password === "short"
+          ? "ADMIN_PASSWORD is set but shorter than 8 characters. Use a longer one, then redeploy."
+          : onVercel
+            ? "This deployment can't see ADMIN_PASSWORD. Check the name is exact, that it is enabled for this environment (Production), and redeploy — variables only apply to deployments made after they were added."
+            : "ADMIN_PASSWORD is not set. Add it to .env.local and restart the server.",
   });
 
   checks.push({
