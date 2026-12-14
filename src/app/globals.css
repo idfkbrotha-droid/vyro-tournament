@@ -1,0 +1,271 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, monospace;
+  --font-heading: var(--font-display), var(--font-body), sans-serif;
+  --font-display: var(--font-display), var(--font-body), sans-serif;
+  --color-sun: var(--sun);
+  --color-ember: var(--ember);
+  --color-ink: var(--ink);
+  --color-win: var(--win);
+  --color-loss: var(--loss);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+
+/* ───────────────────────── Vyro theme ─────────────────────────
+   One palette: yellow fading into a warm, tinted black. The site is
+   dark-only, so the tokens live on :root. */
+:root {
+  --sun: #ffd21f;
+  --ember: #ffa800;
+  --ink: #0b0902;
+  --win: #4ade80;
+  --loss: #ff5d5d;
+
+  --background: #0b0902;
+  --foreground: #fbf3d0;
+  --card: #15110400;
+  --card-foreground: #fbf3d0;
+  --popover: #171306;
+  --popover-foreground: #fbf3d0;
+  --primary: #ffd21f;
+  --primary-foreground: #0b0902;
+  --secondary: #2a220a;
+  --secondary-foreground: #fbf3d0;
+  --muted: #211b08;
+  --muted-foreground: #b3a676;
+  --accent: #2e250a;
+  --accent-foreground: #ffe680;
+  --destructive: #ff5d5d;
+  --border: rgb(255 214 60 / 14%);
+  --input: rgb(255 214 60 / 18%);
+  --ring: #ffd21f;
+  --chart-1: #ffd21f;
+  --chart-2: #ffa800;
+  --chart-3: #c98a00;
+  --chart-4: #7a5a00;
+  --chart-5: #3d2e00;
+  --radius: 1rem;
+  --sidebar: #120f04;
+  --sidebar-foreground: #fbf3d0;
+  --sidebar-primary: #ffd21f;
+  --sidebar-primary-foreground: #0b0902;
+  --sidebar-accent: #2e250a;
+  --sidebar-accent-foreground: #ffe680;
+  --sidebar-border: rgb(255 214 60 / 14%);
+  --sidebar-ring: #ffd21f;
+
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    background: var(--ink);
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply text-foreground;
+    background: transparent;
+    overflow-x: clip;
+  }
+  ::selection {
+    background: var(--sun);
+    color: var(--ink);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Native cursor is replaced by <Cursor /> on devices with a real pointer. */
+@media (hover: hover) and (pointer: fine) {
+  html.vy-cursor,
+  html.vy-cursor * {
+    cursor: none !important;
+  }
+}
+
+/* ── Backdrop: yellow light falling off into warm black ── */
+.vy-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -20;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 55% at 50% -8%, rgb(255 210 31 / 0.34), rgb(255 168 0 / 0.1) 42%, transparent 70%),
+    radial-gradient(60% 45% at 100% 100%, rgb(255 168 0 / 0.13), transparent 70%),
+    radial-gradient(50% 40% at 0% 78%, rgb(255 210 31 / 0.07), transparent 70%),
+    linear-gradient(180deg, #2a2005 0%, #151003 38%, #0b0902 70%, #050401 100%);
+}
+.vy-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+}
+
+.vy-glyphs {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ── Cursor ── */
+.vy-cursor-tint,
+.vy-cursor-ring,
+.vy-cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+/* `color` keeps what's underneath but swaps its hue for yellow. */
+.vy-cursor-tint {
+  z-index: 9997;
+  width: 120px;
+  height: 120px;
+  margin: -60px 0 0 -60px;
+  background: var(--sun);
+  mix-blend-mode: color;
+}
+.vy-cursor-ring {
+  z-index: 9998;
+  width: 120px;
+  height: 120px;
+  margin: -60px 0 0 -60px;
+  border: 1px solid rgb(255 210 31 / 0.45);
+}
+.vy-cursor-dot {
+  z-index: 9999;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  background: var(--sun);
+}
+
+/* ── Virtual lighting ──
+   <LightSystem /> writes the pointer's position (relative to each .lit
+   element) into --lx / --ly and a distance falloff into --li. */
+.lit {
+  --lx: 50%;
+  --ly: -200px;
+  --li: 0;
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgb(255 214 60 / 0.1);
+  background: linear-gradient(160deg, rgb(48 38 8 / 0.9), rgb(14 11 3 / 0.94));
+}
+.lit::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* rim light: only the 1px border catches it */
+.lit::before {
+  z-index: 2;
+  padding: 1px;
+  background: radial-gradient(
+    380px circle at var(--lx) var(--ly),
+    rgb(255 226 110 / calc(var(--li) * 0.95)),
+    rgb(255 190 20 / calc(var(--li) * 0.25)) 45%,
+    transparent 70%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.vy-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px rgb(255 210 31 / 0.55);
+}
+
+.vy-gradient-text {
+  background: linear-gradient(180deg, #fff6c9 0%, #ffd21f 45%, #a86f00 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes vy-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.vy-marquee {
+  animation: vy-marquee 38s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .vy-marquee {
+    animation: none;
+  }
+}

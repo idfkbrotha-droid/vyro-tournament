@@ -1,0 +1,32 @@
+# Vyro Tournament
+
+Entry site and review panel for the Vyro Tournament.
+
+- **`/`** — the public site. Duos enter with two Discord usernames and a reason. The entry's ID is stored in a cookie, so the form is replaced by a live status card: pending, accepted, or "Sadly declined, maybe next time."
+- **`/admin`** — the password-protected review panel: search, filter, accept, decline, reset or delete entries.
+
+Built with Next.js (App Router), Tailwind CSS, shadcn/ui, Motion and react-three-fiber.
+
+## Run it
+
+```bash
+npm install
+cp .env.example .env.local   # then set ADMIN_PASSWORD (8+ characters)
+npm run dev
+```
+
+Open http://localhost:3000, and http://localhost:3000/admin for the review panel.
+
+## Where things live
+
+| Path | What it is |
+| --- | --- |
+| `src/components/fx/` | Glyph background, custom cursor, virtual lighting, tilt and reveal helpers |
+| `src/components/site/` | Public page: hero + 3D scene, sections, entry form, status card |
+| `src/components/admin/` | Sign-in and review panel |
+| `src/app/api/` | Route handlers for entries and admin actions |
+| `src/lib/store.ts` | Entry storage |
+
+## Storage
+
+Entries are saved to `data/submissions.json` on the server's disk. That works on your own machine or a VPS. Serverless hosts such as Vercel don't keep files between requests, so swap `src/lib/store.ts` for a database before deploying there — it is the only file that touches storage.
