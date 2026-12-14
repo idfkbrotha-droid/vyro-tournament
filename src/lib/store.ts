@@ -19,6 +19,8 @@ type Backend = {
   put(submission: Submission): Promise<void>;
   update(id: string, change: (s: Submission) => void): Promise<Submission | null>;
   remove(id: string): Promise<boolean>;
+  /** Writes, reads back and deletes a throwaway value. */
+  probe(): Promise<void>;
 };
 
 /* ───────────── Redis ───────────── */
@@ -47,6 +49,13 @@ function redisBackend(url: string, token: string): Backend {
     },
     async remove(id) {
       return (await redis.hdel(KEY, id)) > 0;
+    },
+    async probe() {
+      const key = `vyro:probe:${randomUUID()}`;
+      await redis.set(key, "ok", { ex: 30 });
+      const value = await redis.get<string>(key);
+      await redis.del(key);
+      if (value !== "ok") throw new Error("Read back a different value than was written.");
     },
   };
 }
@@ -104,6 +113,14 @@ function fileBackend(): Backend {
         change(found);
         return found;
       }),
+    async probe() {
+      await fs.mkdir(dir, { recursive: true });
+      const probeFile = path.join(dir, `.probe-${randomUUID()}`);
+      await fs.writeFile(probeFile, "ok", "utf8");
+      const value = await fs.readFile(probeFile, "utf8");
+      await fs.unlink(probeFile);
+      if (value !== "ok") throw new Error("Read back a different value than was written.");
+    },
     remove: (id) =>
       mutate((list) => {
         const index = list.findIndex((s) => s.id === id);
@@ -118,12 +135,40 @@ function fileBackend(): Backend {
 
 let backend: Backend | null = null;
 
-function store(): Backend {
-  if (backend) return backend;
+function redisEnv() {
   const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
-  if (url && token) {
-    backend = redisBackend(url, token);
+  return url && token ? { url, token } : null;
+}
+
+export type StorageKind = "redis" | "file" | "none";
+
+/** Which backend this deployment will use. "none" means entries can't be saved. */
+export function storageKind(): StorageKind {
+  if (redisEnv()) return "redis";
+  return process.env.VERCEL ? "none" : "file";
+}
+
+/** Round-trips a throwaway value through the store and times it. */
+export async function probeStorage(): Promise<{ ok: boolean; ms: number; error?: string }> {
+  const started = Date.now();
+  try {
+    await store().probe();
+    return { ok: true, ms: Date.now() - started };
+  } catch (err) {
+    return {
+      ok: false,
+      ms: Date.now() - started,
+      error: err instanceof Error ? err.name : "Error",
+    };
+  }
+}
+
+function store(): Backend {
+  if (backend) return backend;
+  const env = redisEnv();
+  if (env) {
+    backend = redisBackend(env.url, env.token);
   } else if (process.env.VERCEL) {
     throw new Error(
       "No database configured. Add an Upstash Redis integration to this Vercel project.",
