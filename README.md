@@ -29,4 +29,16 @@ Open http://localhost:3000, and http://localhost:3000/admin for the review panel
 
 ## Storage
 
-Entries are saved to `data/submissions.json` on the server's disk. That works on your own machine or a VPS. Serverless hosts such as Vercel don't keep files between requests, so swap `src/lib/store.ts` for a database before deploying there — it is the only file that touches storage.
+Entries are stored in one of two places, picked automatically in `src/lib/store.ts`:
+
+- **Upstash Redis** when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or the `KV_REST_API_*` equivalents) are set. Deployments use this.
+- **`data/submissions.json`** when they are not, for local development.
+
+## Deploy to Vercel
+
+1. Import this repository at https://vercel.com/new. The defaults work; no build settings to change.
+2. In the project, open **Storage**, create an **Upstash Redis** database and connect it. That adds the database variables for you.
+3. In **Settings → Environment Variables**, add `ADMIN_PASSWORD` (8+ characters).
+4. Redeploy so the new variables take effect.
+
+Without step 2 the site loads but entries can't be saved, because Vercel does not keep files between requests.

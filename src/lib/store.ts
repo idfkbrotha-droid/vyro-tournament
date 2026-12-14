@@ -2,98 +2,172 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { Redis } from "@upstash/redis";
 import type { Submission, SubmissionStatus } from "./types";
 
 /**
- * File-backed submission store.
+ * Submission store with two backends:
  *
- * Everything goes through `mutate`, which serialises writes so two requests
- * can never interleave a read-modify-write. Swap this module for a real
- * database before deploying to a serverless host (their disks are ephemeral).
+ * - Redis (Upstash) when its REST URL and token are in the environment. This
+ *   is what a deployment on Vercel uses, since its disk doesn't persist.
+ * - A JSON file in ./data otherwise, for local development.
  */
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const FILE = path.join(DATA_DIR, "submissions.json");
+type Backend = {
+  list(): Promise<Submission[]>;
+  get(id: string): Promise<Submission | null>;
+  put(submission: Submission): Promise<void>;
+  update(id: string, change: (s: Submission) => void): Promise<Submission | null>;
+  remove(id: string): Promise<boolean>;
+};
 
-let queue: Promise<unknown> = Promise.resolve();
+/* ───────────── Redis ───────────── */
 
-async function readAll(): Promise<Submission[]> {
-  try {
-    const raw = await fs.readFile(FILE, "utf8");
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as Submission[]) : [];
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw err;
+const KEY = "vyro:submissions";
+
+function redisBackend(url: string, token: string): Backend {
+  const redis = new Redis({ url, token });
+  return {
+    async list() {
+      const all = await redis.hgetall<Record<string, Submission>>(KEY);
+      return all ? Object.values(all) : [];
+    },
+    async get(id) {
+      return (await redis.hget<Submission>(KEY, id)) ?? null;
+    },
+    async put(submission) {
+      await redis.hset(KEY, { [submission.id]: submission });
+    },
+    async update(id, change) {
+      const found = await redis.hget<Submission>(KEY, id);
+      if (!found) return null;
+      change(found);
+      await redis.hset(KEY, { [id]: found });
+      return found;
+    },
+    async remove(id) {
+      return (await redis.hdel(KEY, id)) > 0;
+    },
+  };
+}
+
+/* ───────────── Local file ───────────── */
+
+function fileBackend(): Backend {
+  const dir = path.join(process.cwd(), "data");
+  const file = path.join(dir, "submissions.json");
+  // writes are chained so two requests can't interleave a read-modify-write
+  let queue: Promise<unknown> = Promise.resolve();
+
+  async function readAll(): Promise<Submission[]> {
+    try {
+      const parsed = JSON.parse(await fs.readFile(file, "utf8"));
+      return Array.isArray(parsed) ? (parsed as Submission[]) : [];
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw err;
+    }
   }
+
+  async function writeAll(list: Submission[]) {
+    await fs.mkdir(dir, { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(list, null, 2), "utf8");
+    await fs.rename(tmp, file);
+  }
+
+  function mutate<T>(fn: (list: Submission[]) => T): Promise<T> {
+    const run = queue.then(async () => {
+      const list = await readAll();
+      const result = fn(list);
+      await writeAll(list);
+      return result;
+    });
+    queue = run.catch(() => undefined);
+    return run;
+  }
+
+  return {
+    async list() {
+      await queue;
+      return readAll();
+    },
+    async get(id) {
+      await queue;
+      return (await readAll()).find((s) => s.id === id) ?? null;
+    },
+    put: (submission) => mutate((list) => void list.push(submission)),
+    update: (id, change) =>
+      mutate((list) => {
+        const found = list.find((s) => s.id === id);
+        if (!found) return null;
+        change(found);
+        return found;
+      }),
+    remove: (id) =>
+      mutate((list) => {
+        const index = list.findIndex((s) => s.id === id);
+        if (index === -1) return false;
+        list.splice(index, 1);
+        return true;
+      }),
+  };
 }
 
-async function writeAll(list: Submission[]) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const tmp = `${FILE}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(list, null, 2), "utf8");
-  await fs.rename(tmp, FILE);
+/* ───────────── Selection ───────────── */
+
+let backend: Backend | null = null;
+
+function store(): Backend {
+  if (backend) return backend;
+  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+  if (url && token) {
+    backend = redisBackend(url, token);
+  } else if (process.env.VERCEL) {
+    throw new Error(
+      "No database configured. Add an Upstash Redis integration to this Vercel project.",
+    );
+  } else {
+    backend = fileBackend();
+  }
+  return backend;
 }
 
-function mutate<T>(fn: (list: Submission[]) => T): Promise<T> {
-  const run = queue.then(async () => {
-    const list = await readAll();
-    const result = fn(list);
-    await writeAll(list);
-    return result;
-  });
-  queue = run.catch(() => undefined);
-  return run;
-}
+/* ───────────── Public API ───────────── */
 
 export async function listSubmissions(): Promise<Submission[]> {
-  await queue;
-  const list = await readAll();
+  const list = await store().list();
   return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-export async function getSubmission(id: string): Promise<Submission | null> {
-  await queue;
-  const list = await readAll();
-  return list.find((s) => s.id === id) ?? null;
+export function getSubmission(id: string): Promise<Submission | null> {
+  return store().get(id);
 }
 
-export function createSubmission(input: {
+export async function createSubmission(input: {
   discord: string;
   teammate: string;
   reason: string;
 }): Promise<Submission> {
-  return mutate((list) => {
-    const submission: Submission = {
-      id: randomUUID(),
-      ...input,
-      status: "pending",
-      createdAt: new Date().toISOString(),
-      reviewedAt: null,
-    };
-    list.push(submission);
-    return submission;
-  });
+  const submission: Submission = {
+    id: randomUUID(),
+    ...input,
+    status: "pending",
+    createdAt: new Date().toISOString(),
+    reviewedAt: null,
+  };
+  await store().put(submission);
+  return submission;
 }
 
-export function setStatus(
-  id: string,
-  status: SubmissionStatus,
-): Promise<Submission | null> {
-  return mutate((list) => {
-    const found = list.find((s) => s.id === id);
-    if (!found) return null;
-    found.status = status;
-    found.reviewedAt = status === "pending" ? null : new Date().toISOString();
-    return found;
+export function setStatus(id: string, status: SubmissionStatus): Promise<Submission | null> {
+  return store().update(id, (s) => {
+    s.status = status;
+    s.reviewedAt = status === "pending" ? null : new Date().toISOString();
   });
 }
 
 export function deleteSubmission(id: string): Promise<boolean> {
-  return mutate((list) => {
-    const index = list.findIndex((s) => s.id === id);
-    if (index === -1) return false;
-    list.splice(index, 1);
-    return true;
-  });
+  return store().remove(id);
 }
