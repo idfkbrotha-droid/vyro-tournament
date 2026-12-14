@@ -8,7 +8,26 @@ export type Submission = {
   status: SubmissionStatus;
   createdAt: string;
   reviewedAt: string | null;
+  /** Address the entry was sent from. Only ever shown to admins. */
+  ip?: string;
 };
+
+/** What the security log keeps about one IP address. */
+export type IpRecord = {
+  ip: string;
+  firstSeen: string;
+  lastSeen: string;
+  visits: number;
+  entries: number;
+  /** Requests refused by a rate limit. */
+  limited: number;
+  failedLogins: number;
+  logins: number;
+};
+
+export type Ban = { ip: string; at: string };
+
+export type IpEvent = "visit" | "entry" | "limited" | "failedLogin" | "login";
 
 export const SUBMISSION_COOKIE = "vyro_submission_id";
 export const ADMIN_COOKIE = "vyro_admin_session";

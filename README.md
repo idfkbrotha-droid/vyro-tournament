@@ -9,6 +9,10 @@ Entry site and review panel for the Vyro Tournament.
 
 When an admin presses **START PHASE 2**, applications close and the home page becomes a single-elimination bracket of the accepted duos (10 at most, drawn in random order, with byes when the count isn't a power of two). Admins eliminate duos from the review panel; when the final is decided the home page becomes the winner page. "Undo last" reverses the latest elimination and "Back to Phase 1" deletes the bracket.
 
+### Security
+
+Every API route is rate limited (see `src/lib/rate-limit.ts`). The review panel's **SECURITY** section lists each IP address the site has seen, with its visits, entries, refused requests and failed sign-ins, and lets an admin ban or unban an address. A banned address is refused by every API route. IP addresses are personal data in many places, so say in your privacy notice that you log them.
+
 Built with Next.js (App Router), Tailwind CSS, shadcn/ui, Motion and react-three-fiber.
 
 ## Run it

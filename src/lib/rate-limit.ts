@@ -1,6 +1,6 @@
 import "server-only";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
+import { clientIp, isBanned, track } from "./security";
 import { redisClient } from "./store";
 
 type Rule = {
@@ -65,20 +65,26 @@ async function count(key: string, rule: Rule) {
 
 async function keyFor(name: LimitName) {
   if ((LIMITS_BY_ROUTE[name] as Rule).global) return `vyro:rl:${name}`;
-  const list = await headers();
-  const ip =
-    list.get("x-real-ip") ?? list.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  return `vyro:rl:${name}:${ip}`;
+  return `vyro:rl:${name}:${await clientIp()}`;
 }
 
 /**
- * Counts this request against a limit. Returns a 429 response to send back
- * when the visitor is over it, or null when the request may go ahead.
+ * Gate for every API route. Returns a response to send back when the visitor
+ * is banned (403) or over the limit (429), or null when the request may go
+ * ahead.
  */
 export async function rateLimit(name: LimitName): Promise<NextResponse | null> {
+  if (await isBanned(await clientIp())) {
+    return NextResponse.json(
+      { error: "You have been banned from this site." },
+      { status: 403 },
+    );
+  }
+
   const rule: Rule = LIMITS_BY_ROUTE[name];
   const result = await count(await keyFor(name), rule);
   if (result.count <= rule.max) return null;
+  await track("limited");
 
   const wait =
     result.retryAfter >= 90

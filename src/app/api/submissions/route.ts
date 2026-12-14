@@ -1,11 +1,19 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { clientIp, track } from "@/lib/security";
 import { createSubmission, getSubmission, listSubmissions } from "@/lib/store";
 import { getTournament } from "@/lib/tournament";
-import { DISCORD_NAME, LIMITS, SUBMISSION_COOKIE } from "@/lib/types";
+import { DISCORD_NAME, LIMITS, SUBMISSION_COOKIE, type Submission } from "@/lib/types";
 
 const YEAR = 60 * 60 * 24 * 365;
+
+/** Drops admin-only fields before an entry is sent to its owner. */
+function publicView(submission: Submission) {
+  const { ip, ...rest } = submission;
+  void ip;
+  return rest;
+}
 
 function clean(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -25,7 +33,7 @@ export async function GET() {
     store.delete(SUBMISSION_COOKIE);
     return NextResponse.json({ submission: null });
   }
-  return NextResponse.json({ submission });
+  return NextResponse.json({ submission: publicView(submission) });
 }
 
 export async function POST(request: Request) {
@@ -42,7 +50,7 @@ export async function POST(request: Request) {
     const existing = await getSubmission(existingId);
     if (existing) {
       return NextResponse.json(
-        { error: "You already have an entry.", submission: existing },
+        { error: "You already have an entry.", submission: publicView(existing) },
         { status: 409 },
       );
     }
@@ -97,7 +105,9 @@ export async function POST(request: Request) {
   const crowded = await rateLimit("submitAll");
   if (crowded) return crowded;
 
-  const submission = await createSubmission({ discord, teammate, reason });
+  const ip = await clientIp();
+  const submission = await createSubmission({ discord, teammate, reason, ip });
+  await track("entry", ip);
   store.set(SUBMISSION_COOKIE, submission.id, {
     httpOnly: true,
     sameSite: "lax",
@@ -105,5 +115,5 @@ export async function POST(request: Request) {
     path: "/",
     maxAge: YEAR,
   });
-  return NextResponse.json({ submission }, { status: 201 });
+  return NextResponse.json({ submission: publicView(submission) }, { status: 201 });
 }

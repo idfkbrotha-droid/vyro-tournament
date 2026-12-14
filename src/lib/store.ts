@@ -24,6 +24,10 @@ type Backend = {
   /** Small named JSON documents, e.g. the tournament state. */
   readDoc<T>(name: string): Promise<T | null>;
   writeDoc(name: string, value: unknown | null): Promise<void>;
+  /** Keyed rows in a named table, e.g. one row per IP address. */
+  rowGet<T>(table: string, key: string): Promise<T | null>;
+  rowSet(table: string, key: string, value: unknown | null): Promise<void>;
+  rowAll<T>(table: string): Promise<Record<string, T>>;
 };
 
 /* ───────────── Redis ───────────── */
@@ -59,6 +63,16 @@ function redisBackend(redis: Redis): Backend {
       if (value === null) await redis.del(`vyro:doc:${name}`);
       else await redis.set(`vyro:doc:${name}`, value);
     },
+    async rowGet<T>(table: string, key: string) {
+      return (await redis.hget<T>(`vyro:tbl:${table}`, key)) ?? null;
+    },
+    async rowSet(table, key, value) {
+      if (value === null) await redis.hdel(`vyro:tbl:${table}`, key);
+      else await redis.hset(`vyro:tbl:${table}`, { [key]: value });
+    },
+    async rowAll<T>(table: string) {
+      return (await redis.hgetall<Record<string, T>>(`vyro:tbl:${table}`)) ?? {};
+    },
     async probe() {
       const key = `vyro:probe:${randomUUID()}`;
       await redis.set(key, "ok", { ex: 30 });
@@ -93,6 +107,17 @@ function fileBackend(): Backend {
     const tmp = `${file}.${process.pid}.tmp`;
     await fs.writeFile(tmp, JSON.stringify(list, null, 2), "utf8");
     await fs.rename(tmp, file);
+  }
+
+  let tableQueue: Promise<unknown> = Promise.resolve();
+
+  async function readTable<T>(table: string): Promise<Record<string, T>> {
+    try {
+      return JSON.parse(await fs.readFile(path.join(dir, `${table}.json`), "utf8"));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return {};
+      throw err;
+    }
   }
 
   function mutate<T>(fn: (list: Submission[]) => T): Promise<T> {
@@ -139,6 +164,25 @@ function fileBackend(): Backend {
       }
       await fs.mkdir(dir, { recursive: true });
       await fs.writeFile(target, JSON.stringify(value, null, 2), "utf8");
+    },
+    async rowGet<T>(table: string, key: string) {
+      await tableQueue;
+      return (await readTable<T>(table))[key] ?? null;
+    },
+    rowSet(table, key, value) {
+      const run = tableQueue.then(async () => {
+        const rows = await readTable<unknown>(table);
+        if (value === null) delete rows[key];
+        else rows[key] = value;
+        await fs.mkdir(dir, { recursive: true });
+        await fs.writeFile(path.join(dir, `${table}.json`), JSON.stringify(rows, null, 2), "utf8");
+      });
+      tableQueue = run.catch(() => undefined);
+      return run;
+    },
+    async rowAll<T>(table: string) {
+      await tableQueue;
+      return readTable<T>(table);
     },
     async probe() {
       await fs.mkdir(dir, { recursive: true });
@@ -232,6 +276,7 @@ export async function createSubmission(input: {
   discord: string;
   teammate: string;
   reason: string;
+  ip?: string;
 }): Promise<Submission> {
   const submission: Submission = {
     id: randomUUID(),
@@ -261,4 +306,16 @@ export function readDoc<T>(name: string): Promise<T | null> {
 
 export function writeDoc(name: string, value: unknown | null): Promise<void> {
   return store().writeDoc(name, value);
+}
+
+export function rowGet<T>(table: string, key: string): Promise<T | null> {
+  return store().rowGet<T>(table, key);
+}
+
+export function rowSet(table: string, key: string, value: unknown | null): Promise<void> {
+  return store().rowSet(table, key, value);
+}
+
+export function rowAll<T>(table: string): Promise<Record<string, T>> {
+  return store().rowAll<T>(table);
 }

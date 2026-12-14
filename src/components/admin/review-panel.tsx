@@ -63,6 +63,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { MAX_TEAMS, shortId, type Submission, type SubmissionStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PhaseControl } from "./phase-control";
+import { SecurityPanel } from "./security-panel";
 
 type Filter = "all" | SubmissionStatus;
 type Confirm = { kind: "decline" | "delete"; submission: Submission } | null;
@@ -450,6 +451,8 @@ export function ReviewPanel({ onSignedOut }: { onSignedOut: () => void }) {
         )}
       </div>
 
+      <SecurityPanel onSignedOut={onSignedOut} />
+
       {/* full entry */}
       <Dialog open={viewing !== null} onOpenChange={(open) => !open && setViewing(null)}>
         <DialogContent className="border-sun/20 bg-popover sm:max-w-lg">
@@ -466,6 +469,7 @@ export function ReviewPanel({ onSignedOut }: { onSignedOut: () => void }) {
                 <DialogDescription>
                   Sent {new Date(viewing.createdAt).toLocaleString()}
                   {viewing.reviewedAt && ` · reviewed ${new Date(viewing.reviewedAt).toLocaleString()}`}
+                  {viewing.ip && ` · from ${viewing.ip}`}
                 </DialogDescription>
               </DialogHeader>
               <div>

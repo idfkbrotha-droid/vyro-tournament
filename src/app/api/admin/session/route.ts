@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkPassword, endSession, isAdmin, isConfigured, startSession } from "@/lib/auth";
 import { clearRateLimit, rateLimit } from "@/lib/rate-limit";
+import { track } from "@/lib/security";
 
 export async function GET() {
   const limited = await rateLimit("adminRead");
@@ -32,10 +33,12 @@ export async function POST(request: Request) {
   }
 
   if (!checkPassword(password)) {
+    await track("failedLogin");
     return NextResponse.json({ error: "Wrong password." }, { status: 401 });
   }
 
   await clearRateLimit("login");
+  await track("login");
   await startSession();
   return NextResponse.json({ authenticated: true });
 }
