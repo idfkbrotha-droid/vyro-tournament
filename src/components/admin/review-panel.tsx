@@ -60,8 +60,9 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { shortId, type Submission, type SubmissionStatus } from "@/lib/types";
+import { MAX_TEAMS, shortId, type Submission, type SubmissionStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { PhaseControl } from "./phase-control";
 
 type Filter = "all" | SubmissionStatus;
 type Confirm = { kind: "decline" | "delete"; submission: Submission } | null;
@@ -278,10 +279,12 @@ export function ReviewPanel({ onSignedOut }: { onSignedOut: () => void }) {
         Entries<span className="text-sun">.</span>
       </h1>
 
+      <PhaseControl acceptedCount={counts.accepted} onSignedOut={onSignedOut} />
+
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Total" value={counts.all} icon={Inbox} tone="text-foreground" delay={0} />
         <Stat label="Pending" value={counts.pending} icon={Hourglass} tone="text-sun" delay={0.07} />
-        <Stat label="Accepted" value={counts.accepted} icon={Check} tone="text-win" delay={0.14} />
+        <Stat label={`Accepted · max ${MAX_TEAMS}`} value={counts.accepted} icon={Check} tone="text-win" delay={0.14} />
         <Stat label="Declined" value={counts.declined} icon={X} tone="text-loss" delay={0.21} />
       </div>
 

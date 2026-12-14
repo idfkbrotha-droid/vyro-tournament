@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/auth";
-import { deleteSubmission, setStatus } from "@/lib/store";
-import type { SubmissionStatus } from "@/lib/types";
+import { deleteSubmission, listSubmissions, setStatus } from "@/lib/store";
+import { MAX_TEAMS, type SubmissionStatus } from "@/lib/types";
 
 const STATUSES: SubmissionStatus[] = ["pending", "accepted", "declined"];
 
@@ -21,6 +21,16 @@ export async function PATCH(request: Request, { params }: Context) {
   }
   if (!STATUSES.includes(status as SubmissionStatus)) {
     return NextResponse.json({ error: "Unknown status." }, { status: 400 });
+  }
+
+  if (status === "accepted") {
+    const accepted = (await listSubmissions()).filter((s) => s.status === "accepted");
+    if (accepted.length >= MAX_TEAMS && !accepted.some((s) => s.id === id)) {
+      return NextResponse.json(
+        { error: `All ${MAX_TEAMS} spots are taken. Decline a duo to free one.` },
+        { status: 409 },
+      );
+    }
   }
 
   const submission = await setStatus(id, status as SubmissionStatus);

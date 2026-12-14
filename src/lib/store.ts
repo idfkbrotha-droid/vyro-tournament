@@ -21,6 +21,9 @@ type Backend = {
   remove(id: string): Promise<boolean>;
   /** Writes, reads back and deletes a throwaway value. */
   probe(): Promise<void>;
+  /** Small named JSON documents, e.g. the tournament state. */
+  readDoc<T>(name: string): Promise<T | null>;
+  writeDoc(name: string, value: unknown | null): Promise<void>;
 };
 
 /* ───────────── Redis ───────────── */
@@ -50,6 +53,13 @@ function redisBackend(url: string, token: string): Backend {
     async remove(id) {
       return (await redis.hdel(KEY, id)) > 0;
     },
+    async readDoc<T>(name: string) {
+      return (await redis.get<T>(`vyro:doc:${name}`)) ?? null;
+    },
+    async writeDoc(name, value) {
+      if (value === null) await redis.del(`vyro:doc:${name}`);
+      else await redis.set(`vyro:doc:${name}`, value);
+    },
     async probe() {
       const key = `vyro:probe:${randomUUID()}`;
       await redis.set(key, "ok", { ex: 30 });
@@ -63,7 +73,8 @@ function redisBackend(url: string, token: string): Backend {
 /* ───────────── Local file ───────────── */
 
 function fileBackend(): Backend {
-  const dir = path.join(process.cwd(), "data");
+  // VYRO_DATA_DIR lets a test run use its own folder
+  const dir = process.env.VYRO_DATA_DIR ?? path.join(process.cwd(), "data");
   const file = path.join(dir, "submissions.json");
   // writes are chained so two requests can't interleave a read-modify-write
   let queue: Promise<unknown> = Promise.resolve();
@@ -113,6 +124,23 @@ function fileBackend(): Backend {
         change(found);
         return found;
       }),
+    async readDoc<T>(name: string) {
+      try {
+        return JSON.parse(await fs.readFile(path.join(dir, `${name}.json`), "utf8")) as T;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+        throw err;
+      }
+    },
+    async writeDoc(name, value) {
+      const target = path.join(dir, `${name}.json`);
+      if (value === null) {
+        await fs.rm(target, { force: true });
+        return;
+      }
+      await fs.mkdir(dir, { recursive: true });
+      await fs.writeFile(target, JSON.stringify(value, null, 2), "utf8");
+    },
     async probe() {
       await fs.mkdir(dir, { recursive: true });
       const probeFile = path.join(dir, `.probe-${randomUUID()}`);
@@ -215,4 +243,12 @@ export function setStatus(id: string, status: SubmissionStatus): Promise<Submiss
 
 export function deleteSubmission(id: string): Promise<boolean> {
   return store().remove(id);
+}
+
+export function readDoc<T>(name: string): Promise<T | null> {
+  return store().readDoc<T>(name);
+}
+
+export function writeDoc(name: string, value: unknown | null): Promise<void> {
+  return store().writeDoc(name, value);
 }

@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createSubmission, getSubmission } from "@/lib/store";
+import { getTournament } from "@/lib/tournament";
 import { DISCORD_NAME, LIMITS, SUBMISSION_COOKIE } from "@/lib/types";
 
 const YEAR = 60 * 60 * 24 * 365;
@@ -24,6 +25,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if ((await getTournament()).phase !== "applications") {
+    return NextResponse.json({ error: "Applications are closed." }, { status: 403 });
+  }
+
   const store = await cookies();
   const existingId = store.get(SUBMISSION_COOKIE)?.value;
   if (existingId) {

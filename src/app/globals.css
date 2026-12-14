@@ -269,3 +269,67 @@
     animation: none;
   }
 }
+
+/* ── Bracket tree ──
+   Each round is a column of equal-height slots, so a match always sits
+   midway between the two matches that feed it. Lines are drawn with
+   pseudo-elements: a stub out of each match, a vertical join per pair,
+   and a stub into the next round. */
+.vy-bracket {
+  --gap: 28px;
+  --line: rgb(255 214 60 / 0.3);
+  display: flex;
+  align-items: stretch;
+  min-width: max-content;
+}
+.vy-round {
+  display: flex;
+  flex-direction: column;
+}
+.vy-round-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.vy-slot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: 108px;
+  padding: 8px var(--gap);
+}
+.vy-round:first-child .vy-slot {
+  padding-left: 0;
+}
+.vy-round:last-child .vy-slot {
+  padding-right: 0;
+}
+.vy-round:not(:last-child) .vy-slot::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: var(--gap);
+  border-top: 1px solid var(--line);
+}
+.vy-round:not(:last-child) .vy-slot::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  height: 50%;
+  border-right: 1px solid var(--line);
+}
+.vy-round:not(:last-child) .vy-slot:nth-child(odd)::before {
+  top: 50%;
+}
+.vy-round:not(:last-child) .vy-slot:nth-child(even)::before {
+  bottom: 50%;
+}
+.vy-round:not(:first-child) .vy-match-stub {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--gap) * -1);
+  width: var(--gap);
+  border-top: 1px solid var(--line);
+}
