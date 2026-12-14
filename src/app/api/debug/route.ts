@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { isAdmin, passwordState } from "@/lib/auth";
+import { rateLimit } from "@/lib/rate-limit";
 import { getSubmission, probeStorage, storageKind } from "@/lib/store";
 import { SUBMISSION_COOKIE } from "@/lib/types";
 
@@ -12,6 +13,9 @@ type Check = { id: string; label: string; state: CheckState; detail: string };
  * something is set or working — never a value, a secret or anyone's entry.
  */
 export async function GET() {
+  const limited = await rateLimit("debug");
+  if (limited) return limited;
+
   const checks: Check[] = [];
   const kind = storageKind();
   const onVercel = !!process.env.VERCEL;

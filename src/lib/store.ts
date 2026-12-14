@@ -30,8 +30,7 @@ type Backend = {
 
 const KEY = "vyro:submissions";
 
-function redisBackend(url: string, token: string): Backend {
-  const redis = new Redis({ url, token });
+function redisBackend(redis: Redis): Backend {
   return {
     async list() {
       const all = await redis.hgetall<Record<string, Submission>>(KEY);
@@ -169,6 +168,17 @@ function redisEnv() {
   return url && token ? { url, token } : null;
 }
 
+let client: Redis | null = null;
+
+/** The shared Redis client, or null when no database is configured. */
+export function redisClient(): Redis | null {
+  if (client) return client;
+  const env = redisEnv();
+  if (!env) return null;
+  client = new Redis(env);
+  return client;
+}
+
 export type StorageKind = "redis" | "file" | "none";
 
 /** Which backend this deployment will use. "none" means entries can't be saved. */
@@ -196,7 +206,7 @@ function store(): Backend {
   if (backend) return backend;
   const env = redisEnv();
   if (env) {
-    backend = redisBackend(env.url, env.token);
+    backend = redisBackend(redisClient()!);
   } else if (process.env.VERCEL) {
     throw new Error(
       "No database configured. Add an Upstash Redis integration to this Vercel project.",

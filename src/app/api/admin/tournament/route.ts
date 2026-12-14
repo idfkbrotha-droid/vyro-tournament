@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/auth";
+import { rateLimit } from "@/lib/rate-limit";
 import {
   eliminate,
   getTournament,
@@ -10,6 +11,9 @@ import {
 } from "@/lib/tournament";
 
 export async function GET() {
+  const limited = await rateLimit("adminRead");
+  if (limited) return limited;
+
   if (!(await isAdmin())) {
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   }
@@ -17,6 +21,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const limited = await rateLimit("adminWrite");
+  if (limited) return limited;
+
   if (!(await isAdmin())) {
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   }

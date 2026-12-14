@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/auth";
+import { rateLimit } from "@/lib/rate-limit";
 import { deleteSubmission, listSubmissions, setStatus } from "@/lib/store";
 import { MAX_TEAMS, type SubmissionStatus } from "@/lib/types";
 
@@ -8,6 +9,9 @@ const STATUSES: SubmissionStatus[] = ["pending", "accepted", "declined"];
 type Context = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, { params }: Context) {
+  const limited = await rateLimit("adminWrite");
+  if (limited) return limited;
+
   if (!(await isAdmin())) {
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   }
@@ -41,6 +45,9 @@ export async function PATCH(request: Request, { params }: Context) {
 }
 
 export async function DELETE(_request: Request, { params }: Context) {
+  const limited = await rateLimit("adminWrite");
+  if (limited) return limited;
+
   if (!(await isAdmin())) {
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   }

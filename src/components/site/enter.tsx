@@ -115,7 +115,7 @@ function EntryForm({ onSubmitted }: { onSubmitted: (submission: Submission) => v
         body: JSON.stringify({ discord, teammate, reason }),
       });
       const data = await response.json();
-      if (response.ok || response.status === 409) {
+      if (response.ok || (response.status === 409 && data.submission)) {
         if (response.ok) toast.success("Entry sent. Good luck.");
         onSubmitted(data.submission);
         return;

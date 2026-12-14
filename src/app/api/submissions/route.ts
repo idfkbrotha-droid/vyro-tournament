@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { createSubmission, getSubmission } from "@/lib/store";
+import { rateLimit } from "@/lib/rate-limit";
+import { createSubmission, getSubmission, listSubmissions } from "@/lib/store";
 import { getTournament } from "@/lib/tournament";
 import { DISCORD_NAME, LIMITS, SUBMISSION_COOKIE } from "@/lib/types";
 
@@ -12,6 +13,9 @@ function clean(value: unknown) {
 
 /** Returns the visitor's own submission, found through their cookie. */
 export async function GET() {
+  const limited = await rateLimit("read");
+  if (limited) return limited;
+
   const store = await cookies();
   const id = store.get(SUBMISSION_COOKIE)?.value;
   if (!id) return NextResponse.json({ submission: null });
@@ -25,6 +29,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const limited = await rateLimit("submit");
+  if (limited) return limited;
+
   if ((await getTournament()).phase !== "applications") {
     return NextResponse.json({ error: "Applications are closed." }, { status: 403 });
   }
@@ -72,6 +79,23 @@ export async function POST(request: Request) {
       { status: 422 },
     );
   }
+
+  // one live entry per Discord username, whichever side of the duo they are on
+  const names = new Set([discord.toLowerCase(), teammate.toLowerCase()]);
+  const taken = (await listSubmissions()).some(
+    (s) =>
+      s.status !== "declined" &&
+      (names.has(s.discord.toLowerCase()) || names.has(s.teammate.toLowerCase())),
+  );
+  if (taken) {
+    return NextResponse.json(
+      { error: "One of those Discord usernames is already on an entry." },
+      { status: 409 },
+    );
+  }
+
+  const crowded = await rateLimit("submitAll");
+  if (crowded) return crowded;
 
   const submission = await createSubmission({ discord, teammate, reason });
   store.set(SUBMISSION_COOKIE, submission.id, {

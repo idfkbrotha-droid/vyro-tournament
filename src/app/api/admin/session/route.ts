@@ -1,16 +1,11 @@
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import {
-  checkPassword,
-  clearAttempts,
-  endSession,
-  isAdmin,
-  isConfigured,
-  rateLimited,
-  startSession,
-} from "@/lib/auth";
+import { checkPassword, endSession, isAdmin, isConfigured, startSession } from "@/lib/auth";
+import { clearRateLimit, rateLimit } from "@/lib/rate-limit";
 
 export async function GET() {
+  const limited = await rateLimit("adminRead");
+  if (limited) return limited;
+
   return NextResponse.json({
     authenticated: await isAdmin(),
     configured: isConfigured(),
@@ -25,14 +20,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const headerList = await headers();
-  const ip = headerList.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  if (rateLimited(ip)) {
-    return NextResponse.json(
-      { error: "Too many attempts. Try again in a few minutes." },
-      { status: 429 },
-    );
-  }
+  const limited = await rateLimit("login");
+  if (limited) return limited;
 
   let password = "";
   try {
@@ -46,7 +35,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Wrong password." }, { status: 401 });
   }
 
-  clearAttempts(ip);
+  await clearRateLimit("login");
   await startSession();
   return NextResponse.json({ authenticated: true });
 }
